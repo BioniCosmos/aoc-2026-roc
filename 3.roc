@@ -13,9 +13,9 @@ main! = |_| {
 calc_grid_aligned = |input| {
     var $total = 0.U32
     for side in 1..<input.len() {
-        for i in 0..<input.len() {
-            for j in 0..<input.len() {
-                if has_square(input, side.to_i64_wrap(), 0, i.to_i64_wrap(), j.to_i64_wrap()) {
+        for i in 0..<input.len()-side {
+            for j in 0..<input.len()-side {
+                if has_square(input, side, 0, i, j) {
                     $total = $total + 1
                 }
             }
@@ -27,14 +27,9 @@ calc_total = |input| {
     var $total = 0.U32
     for side in 1..<input.len() {
         for rotation in 0..<side {
-            for i in 0..<input.len() {
-                for j in 0..<input.len() {
-                    if has_square(input,
-                        side.to_i64_wrap(),
-                        rotation.to_i64_wrap(),
-                        i.to_i64_wrap(),
-                        j.to_i64_wrap(),
-                    ) {
+            for i in 0..<input.len()-side {
+                for j in rotation..<input.len()-side+rotation {
+                    if has_square(input, side, rotation, i, j) {
                         $total = $total + 1
                     }
                 }
@@ -44,10 +39,7 @@ calc_total = |input| {
     $total
 }
 has_square = |square, side, rotation, i, j| {
-    get = |row, column| {
-        if row < 0 or column < 0 return Err(OutOfBounds)
-        square.get(row.to_u64_wrap())?.get(column.to_u64_wrap())
-    }
+    get = |row, column| square.get(row)?.get(column)
     match (
         get(i, j),
         get(i + rotation, j + side - rotation),
