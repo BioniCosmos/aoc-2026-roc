@@ -4,53 +4,56 @@ import pf.Path
 import pf.Stdout
 
 main! = |_| {
-    input = Path.from_os_str("3.txt").read_utf8!()? |> to_list
-    Stdout.line!(
-        "grid-aligned = ${calc_grid_aligned(input).to_str()}, total = ${calc_total(input).to_str()}",
-    )
+    input = Path.from_os_str("3.txt").read_utf8!()?
+    Stdout.line!("${Map.parse(input) |> calc |> Str.inspect}")
 }
 
-calc_grid_aligned = |input| {
-    var $total = 0.U32
-    for side in 1..<input.len() {
-        for i in 0..<input.len()-side {
-            for j in 0..<input.len()-side {
-                if has_square(input, side, 0, i, j) {
-                    $total = $total + 1
-                }
-            }
+Map := { grid: List(Bool), columns: U64, trees: List((U8, U8)) }.{
+    parse : Str -> Map
+    parse = |s| {
+        rows = s.split_on("\n")
+        {
+            grid: rows.join_map(|row| row.to_utf8().map(|x| x == '#')),
+            columns: rows.len(),
+            trees: rows
+                .map_with_index(
+                    |row, i| row
+                        .to_utf8()
+                        .map_with_index(
+                            |x, j| if x == '#' Ok((i.to_u8_wrap(), j.to_u8_wrap())) else Err({}),
+                        )
+                        .keep_oks(|x| x),
+                )
+                .join(),
         }
     }
-    $total
+    has_tree : Map, (U8, U8) -> Bool
+    has_tree = |m, (x, y)| m.grid.get(x.to_u64() * m.columns + y.to_u64()) ?? False
 }
-calc_total = |input| {
-    var $total = 0.U32
-    for side in 1..<input.len() {
-        for rotation in 0..<side {
-            for i in 0..<input.len()-side {
-                for j in rotation..<input.len()-side+rotation {
-                    if has_square(input, side, rotation, i, j) {
+calc : Map -> { total: U32, grid_aligned: U32 }
+calc = |{ columns, trees, .. } as m| {
+    var $total = 0
+    var $grid_aligned = 0
+    for (i, top_left) in trees.iter().with_index() {
+        for top_right in trees.drop_first(i + 1) {
+            if top_right.0 >= top_left.0 and top_right.1 > top_left.1 {
+                a = top_right.0 - top_left.0
+                b = top_right.1 - top_left.1
+                if top_left.1 >= a and top_right.0 < columns.to_u8_wrap()-b {
+                    bottom_left = (top_left.0 + b, top_left.1 - a)
+                    bottom_right = (top_right.0 + b, top_right.1 - a)
+                    if m.has_tree(bottom_left) and m.has_tree(bottom_right) {
                         $total = $total + 1
+                        if a == 0 {
+                            $grid_aligned = $grid_aligned + 1
+                        }
                     }
                 }
             }
         }
     }
-    $total
+    { total: $total, grid_aligned: $grid_aligned }
 }
-has_square = |square, side, rotation, i, j| {
-    get = |row, column| square.get(row)?.get(column)
-    match (
-        get(i, j),
-        get(i + rotation, j + side - rotation),
-        get(i + side - rotation, j - rotation),
-        get(i + side, j + side - 2 * rotation),
-    ) {
-        (Ok(True), Ok(True), Ok(True), Ok(True)) => True
-        _ => False
-    }
-}
-to_list = |input| input.split_on("\n").map(|row| row.to_utf8().map(|x| x == '#'))
 
 expect
     \\#...#
@@ -58,41 +61,41 @@ expect
     \\.....
     \\.....
     \\#...#
-    |> to_list |> calc_grid_aligned == 1
+    |> Map.parse |> calc .grid_aligned == 1
 expect
     \\.#..#
     \\.....
     \\.....
     \\.#..#
     \\.....
-    |> to_list |> calc_grid_aligned == 1
+    |> Map.parse |> calc .grid_aligned == 1
 expect
     \\.....
     \\.....
     \\.##..
     \\.##..
     \\.....
-    |> to_list |> calc_grid_aligned == 1
+    |> Map.parse |> calc .grid_aligned == 1
 expect
     \\#.###
     \\.##.#
     \\##.##
     \\.#.#.
     \\.##.#
-    |> to_list |> calc_grid_aligned == 1
+    |> Map.parse |> calc .grid_aligned == 1
 expect
     \\#..#
     \\.##.
     \\.##.
     \\#..#
-    |> to_list |> calc_grid_aligned == 2
+    |> Map.parse |> calc .grid_aligned == 2
 expect
     \\#...#
     \\.....
     \\..#.#
     \\.....
     \\#.#.#
-    |> to_list |> calc_grid_aligned == 2
+    |> Map.parse |> calc .grid_aligned == 2
 expect
     \\#...#..
     \\.......
@@ -101,28 +104,28 @@ expect
     \\#...#..
     \\.......
     \\..#...#
-    |> to_list |> calc_grid_aligned == 2
+    |> Map.parse |> calc .grid_aligned == 2
 expect
     \\.##..
     \\.##.#
     \\.....
     \\#.##.
     \\..##.
-    |> to_list |> calc_grid_aligned == 2
+    |> Map.parse |> calc .grid_aligned == 2
 expect
     \\#.#.#
     \\.....
     \\#.#.#
     \\.....
     \\#.#.#
-    |> to_list |> calc_grid_aligned == 5
+    |> Map.parse |> calc .grid_aligned == 5
 expect
     \\#####
     \\#####
     \\#####
     \\#####
     \\#####
-    |> to_list |> calc_grid_aligned == 30
+    |> Map.parse |> calc .grid_aligned == 30
 
 expect
     \\#...#
@@ -130,21 +133,21 @@ expect
     \\.....
     \\.....
     \\#...#
-    |> to_list |> calc_total == 1
+    |> Map.parse |> calc .total == 1
 expect
     \\.#...
     \\....#
     \\.....
     \\#....
     \\...#.
-    |> to_list |> calc_total == 1
+    |> Map.parse |> calc .total == 1
 expect
     \\..#..
     \\.....
     \\#...#
     \\.....
     \\..#..
-    |> to_list |> calc_total == 1
+    |> Map.parse |> calc .total == 1
 expect
     \\....#..
     \\.......
@@ -153,7 +156,7 @@ expect
     \\......#
     \\.......
     \\..#....
-    |> to_list |> calc_total == 1
+    |> Map.parse |> calc .total == 1
 expect
     \\#..#..#
     \\.......
@@ -162,7 +165,7 @@ expect
     \\.......
     \\.......
     \\#..#..#
-    |> to_list |> calc_total == 6
+    |> Map.parse |> calc .total == 6
 expect
     \\..#....
     \\....#..
@@ -171,14 +174,14 @@ expect
     \\#....#.
     \\..#....
     \\....#..
-    |> to_list |> calc_total == 6
+    |> Map.parse |> calc .total == 6
 expect
     \\#.###
     \\.##.#
     \\##.##
     \\.#.#.
     \\.##.#
-    |> to_list |> calc_total == 5
+    |> Map.parse |> calc .total == 5
 expect
     \\#######
     \\#######
@@ -187,4 +190,4 @@ expect
     \\#######
     \\#######
     \\#######
-    |> to_list |> calc_total == 196
+    |> Map.parse |> calc .total == 196
