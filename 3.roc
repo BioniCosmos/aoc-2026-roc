@@ -5,7 +5,7 @@ import pf.Stdout
 
 main! = |_| {
     input = Path.from_os_str("3.txt").read_utf8!()?
-    Stdout.line!("${Map.parse(input) |> calc |> Str.inspect}")
+    Stdout.line!(Map.parse(input) |> calc |> Str.inspect)
 }
 
 Map := { grid: List(Bool), columns: U64, trees: List((U8, U8)) }.{
